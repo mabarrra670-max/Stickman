@@ -17,7 +17,7 @@
 
         /* --- AUTH SCREEN --- */
         #auth-screen { position: fixed; inset: 0; background: var(--dark-bg); z-index: 9999; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 30px; }
-        .auth-box { width: 100%; max-width: 300px; background: #151515; padding: 20px; border-radius: 15px; border: 1px solid var(--neon-blue); text-align: center; }
+        .auth-box { width: 100%; max-width: 300px; background: #151515; padding: 25px; border-radius: 15px; border: 1px solid var(--neon-blue); text-align: center; box-shadow: 0 0 20px rgba(0, 243, 255, 0.2); }
         input { width: 100%; padding: 12px; margin: 10px 0; background: #222; border: 1px solid #444; color: white; border-radius: 8px; outline: none; }
         
         /* --- GAME UI --- */
@@ -29,10 +29,17 @@
         .desk.owned { border: 2px solid #555; background: #252525; }
         .pc-case { width: 45px; height: 32px; border-radius: 4px; display: none; border: 2px solid #fff; }
         .owned .pc-case { display: block; }
+
+        /* TIER COLORS */
+        .pc-common { background: #b2bec3; }
+        .pc-rare { background: #0984e3; box-shadow: 0 0 10px #0984e3; }
+        .pc-epic { background: #6c5ce7; box-shadow: 0 0 15px #6c5ce7; }
+        .pc-legendary { background: var(--legendary); box-shadow: 0 0 20px var(--legendary); animation: pulse 1s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.7; } }
         
         #dashboard { height: 300px; background: #111; border-top: 2px solid var(--neon-pink); display: flex; flex-direction: column; }
         .nav { display: flex; background: #000; }
-        .nav-btn { flex: 1; padding: 15px; border: none; background: none; color: #666; font-weight: bold; font-size: 11px; }
+        .nav-btn { flex: 1; padding: 15px; border: none; background: none; color: #666; font-weight: bold; font-size: 11px; cursor: pointer; }
         .nav-btn.active { color: var(--neon-blue); border-bottom: 3px solid var(--neon-blue); }
 
         .tab-content { flex-grow: 1; padding: 15px; overflow-y: auto; display: none; }
@@ -47,7 +54,7 @@
         .lb-table td { padding: 10px 5px; border-bottom: 1px solid #222; }
         .is-me { color: var(--neon-blue); font-weight: bold; }
 
-        .npc { position: absolute; width: 15px; height: 30px; z-index: 100; transition: all 2s linear; }
+        .npc { position: absolute; width: 15px; height: 30px; z-index: 100; transition: all 2s linear; pointer-events: none; }
         .head { width: 10px; height: 10px; border: 2px solid orange; border-radius: 50%; margin: 0 auto; background: #000; }
         .body { width: 2px; height: 12px; background: white; margin: 0 auto; }
     </style>
@@ -56,11 +63,11 @@
 
 <div id="auth-screen">
     <div class="auth-box">
-        <h2 style="color: var(--neon-blue); margin-top:0;">WARNET LOGIN</h2>
+        <h2 style="color: var(--neon-blue); margin-top:0;">WARNET SIM</h2>
         <input type="text" id="user-input" placeholder="Username">
         <input type="password" id="pass-input" placeholder="Password">
         <button onclick="handleAuth()">LOGIN / DAFTAR</button>
-        <p id="auth-msg" style="font-size: 10px; color: #888; margin-top: 10px;">Masukan akun lama atau buat baru.</p>
+        <p id="auth-msg" style="font-size: 11px; color: #888; margin-top: 15px;">Menghubungkan...</p>
     </div>
 </div>
 
@@ -85,8 +92,8 @@
 
     <div id="s" class="tab-content active">
         <button id="b-desk" onclick="buyD()" style="margin-bottom:10px;">Beli Meja Baru (Rp 500)</button>
-        <button id="b-up" onclick="up()">Upgrade Spek Hardware</button>
-        <p style="font-size:11px; color:#555; text-align:center; margin-top:10px;">Tingkatkan spek untuk cuan lebih cepat!</p>
+        <button id="b-up" onclick="up()">Upgrade Hardware</button>
+        <p style="font-size:11px; color:#555; text-align:center; margin-top:10px;">Cuan lebih cepat dengan spek tinggi!</p>
     </div>
 
     <div id="l" class="tab-content">
@@ -115,17 +122,18 @@
         authDomain: "srickman-5db2d.firebaseapp.com",
         projectId: "srickman-5db2d",
         storageBucket: "srickman-5db2d.firebasestorage.app",
-        databaseURL: "https://srickman-5db2d-default-rtdb.firebaseio.com",
+        databaseURL: "https://srickman-5db2d-default-rtdb.firebaseio.com", 
         messagingSenderId: "1021361258944",
         appId: "1:1021361258944:web:ea3a7e23f0082064e7c825"
     };
     
-    firebase.initializeApp(firebaseConfig);
-    const db = firebase.database();
+    // Inisialisasi
+    if (!firebase.apps.length) firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
 
     // --- GAME STATE ---
     let playerID = "";
-    let pData = { money: 1000, desks: 0, tier: 1, name: "" };
+    let pData = { money: 1000, desks: 0, tier: 1 };
     let curInc = 0;
     const cfg = {
         1: { n: 'Common', i: 20, p: 3000, c: 'pc-common' },
@@ -134,45 +142,56 @@
         4: { n: 'Legendary', i: 1500, p: 0, c: 'pc-legendary' }
     };
 
+    // Tampilan awal auth msg
+    document.getElementById('auth-msg').innerText = "Masukkan akun atau daftar baru.";
+
     // --- AUTH SYSTEM ---
     function handleAuth() {
         const user = document.getElementById('user-input').value.trim().toLowerCase();
         const pass = document.getElementById('pass-input').value.trim();
         const msg = document.getElementById('auth-msg');
 
-        if(user.length < 3 || pass.length < 3) {
-            msg.innerText = "Username/Password minimal 3 karakter!";
-            return;
-        }
+        if(user.length < 3) return alert("Username minimal 3 huruf!");
 
-        playerID = user;
-        db.ref('users/' + user).once('value', (snap) => {
+        msg.innerText = "Mengecek akun...";
+
+        const loginTimeout = setTimeout(() => {
+            alert("Timeout! Pastikan Database Rules sudah TRUE di Firebase Console.");
+        }, 8000);
+
+        database.ref('users/' + user).once('value').then((snap) => {
+            clearTimeout(loginTimeout);
             if(snap.exists()) {
                 if(snap.val().pass === pass) {
+                    playerID = user;
                     loadPlayerData(snap.val());
                 } else {
                     msg.innerText = "Password salah!";
+                    msg.style.color = "red";
                 }
             } else {
-                // Registrasi Baru
+                // Registrasi
                 const newData = { pass: pass, money: 1000, desks: 0, tier: 1 };
-                db.ref('users/' + user).set(newData);
-                loadPlayerData(newData);
+                database.ref('users/' + user).set(newData).then(() => {
+                    playerID = user;
+                    loadPlayerData(newData);
+                });
             }
-        });
+        }).catch(e => alert("Koneksi Error: " + e.message));
     }
 
     function loadPlayerData(data) {
         pData.money = data.money || 1000;
         pData.desks = data.desks || 0;
         pData.tier = data.tier || 1;
-        pData.name = playerID;
 
         document.getElementById('auth-screen').style.display = 'none';
-        document.getElementById('p-display').innerText = pData.name.toUpperCase();
+        document.getElementById('p-display').innerText = playerID.toUpperCase();
         
         for(let i=0; i<pData.desks; i++) {
-            document.getElementById(`d-${i}`).classList.add('owned');
+            let d = document.getElementById(`d-${i}`);
+            d.classList.add('owned');
+            d.querySelector('.pc-case').className = `pc-case ${cfg[pData.tier].c}`;
         }
         
         listenLeaderboard();
@@ -184,10 +203,8 @@
     // --- GAME LOGIC ---
     function sync() {
         if(!playerID) return;
-        db.ref('users/' + playerID).update({
-            money: pData.money,
-            desks: pData.desks,
-            tier: pData.tier
+        database.ref('users/' + playerID).update({
+            money: pData.money, desks: pData.desks, tier: pData.tier
         });
     }
 
@@ -200,7 +217,9 @@
     function buyD() {
         if(pData.money >= 500 && pData.desks < 4) {
             pData.money -= 500;
-            document.getElementById(`d-${pData.desks}`).classList.add('owned');
+            let d = document.getElementById(`d-${pData.desks}`);
+            d.classList.add('owned');
+            d.querySelector('.pc-case').className = `pc-case ${cfg[pData.tier].c}`;
             pData.desks++;
             ui(); sync();
         }
@@ -211,15 +230,16 @@
         if(pData.money >= cost && pData.tier < 4) {
             pData.money -= cost;
             pData.tier++;
+            for(let i=0; i<pData.desks; i++) {
+                document.getElementById(`d-${i}`).querySelector('.pc-case').className = `pc-case ${cfg[pData.tier].c}`;
+            }
             ui(); sync();
         }
     }
 
     function ui() {
         document.getElementById('m').innerText = Math.floor(pData.money).toLocaleString();
-        document.getElementById('inc').innerText = curInc;
         document.getElementById('b-desk').disabled = (pData.money < 500 || pData.desks >= 4);
-        
         let btnUp = document.getElementById('b-up');
         if(pData.tier < 4) {
             btnUp.innerText = `Upgrade Ke ${cfg[pData.tier+1].n} (Rp ${cfg[pData.tier].p.toLocaleString()})`;
@@ -231,11 +251,9 @@
     }
 
     function listenLeaderboard() {
-        db.ref('users').orderByChild('money').limitToLast(10).on('value', (snap) => {
+        database.ref('users').orderByChild('money').limitToLast(10).on('value', (snap) => {
             let list = [];
-            snap.forEach(child => {
-                list.push({ n: child.key, m: child.val().money });
-            });
+            snap.forEach(child => { list.push({ n: child.key, m: child.val().money }); });
             list.reverse();
             const tbody = document.getElementById('lb-body');
             tbody.innerHTML = list.map((x, i) => `
@@ -243,7 +261,7 @@
                     <td>#${i+1}</td>
                     <td>${x.n}</td>
                     <td style="text-align:right">Rp ${Math.floor(x.m).toLocaleString()}</td>
-                    <td style="font-size:9px">${i===0?'🏆 0.1':(i<3?'🥈 0.01':'')}</td>
+                    <td>${i===0?'🏆':(i<3?'🥈':'')}</td>
                 </tr>
             `).join('');
         });
@@ -288,4 +306,4 @@
     }
 </script>
 </body>
-  </html>
+</html>
